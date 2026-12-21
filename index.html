@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Мой маршрут</title>
+<meta name="claude:search" content="Трекер дневной рутины для телефона: учёба, спорт и отдых в виде остановок на маршруте. Отметки дел, серия дней, неделя и таймер 50/10.">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600&family=Onest:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef3f8;--card:#fff;--ink:#12263f;--mute:#56687f;--line:#c5d2e0;--go:#0b7a69;--study:#e8a200;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0e1a2b;--card:#172840;--ink:#e8f0fa;--mute:#9db0c8;--line:#334a68;--go:#3fc7b0;--study:#ffc233}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0e1a2b;--card:#172840;--ink:#e8f0fa;--mute:#9db0c8;--line:#334a68;--go:#3fc7b0;--study:#ffc233}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Onest,system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:20px 16px 32px}
+h1{font:600 24px/1.25 Unbounded,sans-serif;margin:0}
+h2{font:600 16px Unbounded,sans-serif;margin:28px 0 10px}
+p{margin:4px 0;color:var(--mute)}
+button{font:600 15px Onest,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 14px;cursor:pointer}
+button:focus-visible{outline:3px solid var(--study)}
+.bar{height:10px;background:var(--line);border-radius:9px;margin:14px 0 6px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--go);transition:width .3s}
+#list button{display:flex;gap:14px;width:100%;text-align:left;background:none;border:0;border-radius:0;padding:0;position:relative}
+#list button::before{content:"";position:absolute;left:13px;top:0;bottom:0;border-left:3px dashed var(--line)}
+.dot{flex:none;width:30px;height:30px;box-sizing:border-box;border-radius:50%;border:3px solid var(--line);background:var(--bg);z-index:1;margin-top:8px;text-align:center;line-height:24px}
+.s .dot{border-color:var(--study)}
+.txt{flex:1;padding:8px 0 14px}
+.txt small{display:block;font-weight:400;color:var(--mute)}
+[aria-pressed=true] .dot{background:var(--go);border-color:var(--go);color:var(--bg)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row button{flex:1}
+.on{background:var(--go);color:var(--bg);border-color:var(--go)}
+#week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;font-size:13px}
+#week div div{height:70px;background:var(--card);border-radius:8px;display:flex;align-items:flex-end;overflow:hidden;margin-bottom:4px}
+#week i{width:100%;background:var(--go)}
+#time{font:600 40px Unbounded,sans-serif;text-align:center;margin:6px 0 10px}
+</style>
+</head>
+<body>
+<main>
+<h1 id="title"></h1>
+<p id="date"></p>
+<div class="bar"><i id="fill"></i></div>
+<p id="stat" aria-live="polite"></p>
+<div class="row"><button id="exam"></button><button id="min"></button></div>
+<h2>Маршрут на сегодня</h2>
+<div id="list"></div>
+<h2>Фокус-таймер</h2>
+<p id="phase">50 минут учёбы, потом 10 минут отдыха</p>
+<div id="time">50:00</div>
+<div class="row"><button id="start">Начать</button><button id="reset">Сбросить</button></div>
+<h2>Эта неделя</h2>
+<div id="week"></div>
+<p style="margin-top:24px">«Главное — это иметь рутину». Отметки хранятся только в этом браузере.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let db={days:{},exam:false};
+try{db=JSON.parse(localStorage.getItem('route'))||db}catch(e){}
+const save=()=>{try{localStorage.setItem('route',JSON.stringify(db))}catch(e){}};
+const key=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+function plan(d){
+const w=d.getDay(),e=db.exam;
+if(w==0)return[['rest','Весь день','Отдых без чувства вины'],['sleep','Около 22:00','Лечь спать']];
+if(w==6)return[['week','3 часа','Повторить неделю и записать план',1],['free','Потом','Свободное время'],['sleep','Около 22:00','Лечь спать']];
+return[['out','Около 7:00','Выйти из дома'],['uni','8:30–13:00','Пары',1],['lunch','После пар','Обед и дорога в библиотеку'],
+['lib','Главное дело дня, 1,5–2 часа',e?'Библиотека: экзамены':'Библиотека: SCM and Logistics',1],['gym','Потом, с дорогой','Зал, бассейн или прогулка, по настроению'],
+['eve','Если есть силы, 30 минут',e?'SCM, чтобы не терять темп':'Университетские предметы',1],['sleep','Около 22:00','Лечь спать']];
+}
+function score(d){const r=db.days[key(d)];if(!r)return 0;const p=plan(d);return p.filter(t=>r[t[0]]).length/p.length}
+const good=d=>score(d)>=.6||!!(db.days[key(d)]||{}).min;
+const shift=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+let shown='';
+function render(){
+const now=new Date(),k=key(now),r=db.days[k]||{},p=plan(now);shown=k;
+$('title').textContent=r.min?'Минимум сделан, день засчитан':score(now)==1?'Маршрут пройден!':'Мой маршрут';
+$('date').textContent=now.toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+let streak=0;for(let i=good(now)?0:1;i<400;i++){const d=shift(now,-i);if(good(d))streak++;else if(d.getDay()!=0)break}
+const n=p.filter(t=>r[t[0]]).length;
+$('fill').style.width=n/p.length*100+'%';
+$('stat').textContent=`${n} из ${p.length} остановок. Дней подряд: ${streak}`;
+$('list').innerHTML=p.map(t=>`<button class="${t[3]?'s':''}" data-id="${t[0]}" aria-pressed="${!!r[t[0]]}"><span class="dot">${r[t[0]]?'✓':''}</span><span class="txt">${t[2]}<small>${t[1]}</small></span></button>`).join('');
+$('exam').textContent=db.exam?'Режим экзаменов: вкл':'Режим экзаменов: выкл';$('exam').className=db.exam?'on':'';
+$('min').textContent='Плохой день: минимум';$('min').className=r.min?'on':'';
+const mon=shift(now,-((now.getDay()+6)%7));
+$('week').innerHTML=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map((l,i)=>`<div><div><i style="height:${score(shift(mon,i))*100}%"></i></div>${l}</div>`).join('');
+}
+function toggle(id){const k=key(new Date());const r=db.days[k]=db.days[k]||{};r[id]=!r[id];save();render()}
+$('list').onclick=e=>{const b=e.target.closest('button');if(b)toggle(b.dataset.id)};
+$('min').onclick=()=>{toggle('min');if((db.days[key(new Date())]||{}).min)$('stat').textContent='Сегодня достаточно: 30 минут учёбы и 20 минут движения.'};
+$('exam').onclick=()=>{db.exam=!db.exam;save();render()};
+let rest=false,left=3000,end=0;
+function draw(){$('time').textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0');$('start').textContent=end?'Пауза':'Начать';$('phase').textContent=rest?'Перерыв 10 минут':'50 минут учёбы, потом 10 минут отдыха'}
+$('start').onclick=()=>{end=end?0:Date.now()+left*1000;draw()};
+$('reset').onclick=()=>{end=0;rest=false;left=3000;draw()};
+setInterval(()=>{if(key(new Date())!=shown)render();if(!end)return;left=Math.max(0,Math.round((end-Date.now())/1000));if(!left){rest=!rest;left=rest?600:3000;end=0;navigator.vibrate&&navigator.vibrate(400)}draw()},500);
+render();
+</script>
+</body>
+</html>
